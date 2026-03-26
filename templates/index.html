@@ -3,59 +3,119 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pomodoro Web Timer</title>
+    <title>Pomodoro Pro</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 <body class="work-mode">
-    <div class="container">
+    <div class="background-blob"></div>
+    <div class="background-blob secondary"></div>
+
+    <div class="app-container">
         <header>
-            <h1>Pomodoro Timer</h1>
+            <div class="logo">Pomodoro<span>Pro</span></div>
+            <button id="settings-toggle" class="icon-btn"><i class="bi bi-gear-fill"></i></button>
         </header>
 
-        <div class="timer-card">
-            <div class="session-label" id="timer-label">WORK TIME</div>
-            
-            <div class="timer-display">
-                <svg class="progress-ring" width="280" height="280">
-                    <circle class="progress-ring__circle-bg" stroke="#e0e0e0" stroke-width="8" fill="transparent" r="130" cx="140" cy="140"/>
-                    <circle class="progress-ring__circle" id="progress-bar" stroke="#ff4b2b" stroke-width="10" stroke-linecap="round" fill="transparent" r="130" cx="140" cy="140"/>
-                </svg>
-                <div class="time-text" id="time-left">25:00</div>
-            </div>
-
-            <div class="controls">
-                <button id="start-btn" class="btn primary">Start</button>
-                <button id="pause-btn" class="btn secondary" disabled>Pause</button>
-                <button id="reset-btn" class="btn secondary">Reset</button>
-            </div>
-
-            <div class="stats">
-                <p>Completed Cycles: <span id="cycles-done">0</span></p>
-            </div>
+        <div class="mode-switcher">
+            <button class="mode-btn active" data-mode="WORK">Work</button>
+            <button class="mode-btn" data-mode="SHORT_BREAK">Short Break</button>
+            <button class="mode-btn" data-mode="LONG_BREAK">Long Break</button>
         </div>
 
-        <div class="settings-card">
-            <h3>Settings</h3>
-            <div class="settings-grid">
-                <div class="setting-group">
-                    <label>Work (min)</label>
-                    <input type="number" id="work-min" value="25" min="1">
+        <main class="timer-section">
+            <div class="glass-card main-card">
+                <div class="progress-container">
+                    <svg class="progress-ring" width="300" height="300">
+                        <defs>
+                            <linearGradient id="progress-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" class="gradient-start" />
+                                <stop offset="100%" class="gradient-end" />
+                            </linearGradient>
+                            <filter id="glow">
+                                <feGaussianBlur stdDeviation="4" result="blur" />
+                                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                            </filter>
+                        </defs>
+                        <circle class="progress-ring__bg" stroke="rgba(255,255,255,0.05)" stroke-width="6" fill="transparent" r="140" cx="150" cy="150"/>
+                        <circle class="progress-ring__bar" id="progress-bar" stroke="url(#progress-gradient)" stroke-width="10" stroke-linecap="round" fill="transparent" r="140" cx="150" cy="150" filter="url(#glow)"/>
+                    </svg>
+                    <div class="time-display">
+                        <span id="time-left">25:00</span>
+                        <div class="session-status" id="timer-label">FOCUS</div>
+                    </div>
                 </div>
-                <div class="setting-group">
-                    <label>Short (min)</label>
-                    <input type="number" id="short-min" value="5" min="1">
+
+                <div class="controls">
+                    <button id="reset-btn" class="control-btn secondary" title="Reset"><i class="bi bi-arrow-counterclockwise"></i></button>
+                    <button id="start-btn" class="control-btn primary"><i class="bi bi-play-fill"></i></button>
+                    <button id="pause-btn" class="control-btn primary hidden"><i class="bi bi-pause-fill"></i></button>
+                    <button id="skip-btn" class="control-btn secondary" title="Skip Session"><i class="bi bi-skip-forward-fill"></i></button>
                 </div>
-                <div class="setting-group">
-                    <label>Long (min)</label>
-                    <input type="number" id="long-min" value="20" min="1">
-                </div>
-                <div class="setting-group">
-                    <label>Cycles</label>
-                    <input type="number" id="cycle-count" value="4" min="1">
+
+                <div class="stats-footer">
+                    <div class="stat-item">
+                        <span class="stat-value" id="cycles-done">0</span>
+                        <span class="stat-label">Pomodoros</span>
+                    </div>
                 </div>
             </div>
-            <button id="apply-settings" class="btn secondary full-width">Apply Settings</button>
+        </main>
+
+        <div id="settings-overlay" class="settings-overlay hidden">
+            <div class="glass-card settings-card">
+                <div class="settings-header">
+                    <h2>Settings</h2>
+                    <button id="settings-close" class="icon-btn"><i class="bi bi-x-lg"></i></button>
+                </div>
+                
+                <div class="settings-body">
+                    <div class="setting-group">
+                        <label>Timer Settings (min)</label>
+                        <div class="input-grid">
+                            <div class="input-field">
+                                <span>Work</span>
+                                <input type="number" id="work-min" value="25" min="1">
+                            </div>
+                            <div class="input-field">
+                                <span>Short Break</span>
+                                <input type="number" id="short-min" value="5" min="1">
+                            </div>
+                            <div class="input-field">
+                                <span>Long Break</span>
+                                <input type="number" id="long-min" value="20" min="1">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setting-group">
+                        <label>Target Cycles</label>
+                        <div class="input-field single">
+                            <input type="number" id="cycle-count" value="4" min="1">
+                        </div>
+                    </div>
+
+                    <div class="setting-group toggle-group">
+                        <div class="toggle-item">
+                            <span>Sound Notification</span>
+                            <label class="switch">
+                                <input type="checkbox" id="sound-toggle" checked>
+                                <span class="slider round"></span>
+                            </label>
+                        </div>
+                        <div class="toggle-item">
+                            <span>Auto-start next session</span>
+                            <label class="switch">
+                                <input type="checkbox" id="auto-start-toggle" checked>
+                                <span class="slider round"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <button id="apply-settings" class="btn-apply">Save Changes</button>
+                </div>
+            </div>
         </div>
     </div>
 

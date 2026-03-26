@@ -6,12 +6,14 @@ let isRunning = false;
 let currentSession = 'WORK'; // WORK, SHORT_BREAK, LONG_BREAK
 let cyclesCompleted = 0;
 
-// Config
+// Config with LocalStorage support
 let config = {
-    work: 25 * 60,
-    short: 5 * 60,
-    long: 20 * 60,
-    cyclesBeforeLong: 4
+    work: parseInt(localStorage.getItem('workMin')) * 60 || 25 * 60,
+    short: parseInt(localStorage.getItem('shortMin')) * 60 || 5 * 60,
+    long: parseInt(localStorage.getItem('longMin')) * 60 || 20 * 60,
+    cyclesBeforeLong: parseInt(localStorage.getItem('cycleCount')) || 4,
+    autoStart: localStorage.getItem('autoStart') === 'true',
+    soundEnabled: localStorage.getItem('soundEnabled') !== 'false'
 };
 
 // UI Elements
@@ -21,14 +23,21 @@ const cyclesDisplay = document.getElementById('cycles-done');
 const startBtn = document.getElementById('start-btn');
 const pauseBtn = document.getElementById('pause-btn');
 const resetBtn = document.getElementById('reset-btn');
+const skipBtn = document.getElementById('skip-btn');
 const progressBar = document.getElementById('progress-bar');
 const beepSound = document.getElementById('beep-sound');
+const modeBtns = document.querySelectorAll('.mode-btn');
 
-// Progress Circle Calculation
+// Settings Elements
+const settingsOverlay = document.getElementById('settings-overlay');
+const settingsToggle = document.getElementById('settings-toggle');
+const settingsClose = document.getElementById('settings-close');
+const applySettingsBtn = document.getElementById('apply-settings');
+
+// Initialize Progress Circle
 const radius = progressBar.r.baseVal.value;
 const circumference = radius * 2 * Math.PI;
 progressBar.style.strokeDasharray = `${circumference} ${circumference}`;
-progressBar.style.strokeDashoffset = circumference;
 
 function setProgress(percent) {
     const offset = circumference - (percent / 100 * circumference);
@@ -43,46 +52,64 @@ function updateDisplay() {
     const percent = ((totalTime - timeLeft) / totalTime) * 100;
     setProgress(percent);
     
-    document.title = `${timeLeftDisplay.textContent} - Pomodoro`;
+    document.title = `${timeLeftDisplay.textContent} - Pomodoro Pro`;
 }
 
-function switchSession() {
+function switchMode(mode, manual = false) {
+    pauseTimer();
+    currentSession = mode;
+    
+    // Update UI Classes
+    document.body.className = mode.toLowerCase().replace('_', '-') + '-mode';
+    
+    // Update Mode Buttons
+    modeBtns.forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+    });
+
+    // Update Label & Time
+    if (mode === 'WORK') {
+        timeLeft = config.work;
+        timerLabel.textContent = 'FOCUS';
+    } else if (mode === 'SHORT_BREAK') {
+        timeLeft = config.short;
+        timerLabel.textContent = 'REST';
+    } else if (mode === 'LONG_BREAK') {
+        timeLeft = config.long;
+        timerLabel.textContent = 'RECOVER';
+    }
+    
+    totalTime = timeLeft;
+    updateDisplay();
+
+    if (!manual && config.autoStart) {
+        startTimer();
+    }
+}
+
+function nextSession() {
+    if (config.soundEnabled) beepSound.play();
+
     if (currentSession === 'WORK') {
         cyclesCompleted++;
         cyclesDisplay.textContent = cyclesCompleted;
         
         if (cyclesCompleted % config.cyclesBeforeLong === 0) {
-            currentSession = 'LONG_BREAK';
-            timeLeft = config.long;
-            timerLabel.textContent = 'LONG BREAK';
-            document.body.className = 'long-break-mode';
-            progressBar.style.stroke = 'var(--accent-blue)';
+            switchMode('LONG_BREAK');
         } else {
-            currentSession = 'SHORT_BREAK';
-            timeLeft = config.short;
-            timerLabel.textContent = 'SHORT BREAK';
-            document.body.className = 'short-break-mode';
-            progressBar.style.stroke = 'var(--accent-green)';
+            switchMode('SHORT_BREAK');
         }
     } else {
-        currentSession = 'WORK';
-        timeLeft = config.work;
-        timerLabel.textContent = 'WORK TIME';
-        document.body.className = 'work-mode';
-        progressBar.style.stroke = 'var(--accent-red)';
+        switchMode('WORK');
     }
-    
-    totalTime = timeLeft;
-    updateDisplay();
-    beepSound.play();
 }
 
 function startTimer() {
     if (isRunning) return;
     
     isRunning = true;
-    startBtn.disabled = true;
-    pauseBtn.disabled = false;
+    startBtn.classList.add('hidden');
+    pauseBtn.classList.remove('hidden');
     
     timer = setInterval(() => {
         timeLeft--;
@@ -91,10 +118,7 @@ function startTimer() {
         if (timeLeft <= 0) {
             clearInterval(timer);
             isRunning = false;
-            startBtn.disabled = false;
-            pauseBtn.disabled = true;
-            switchSession();
-            startTimer(); // Auto-start next session
+            nextSession();
         }
     }, 1000);
 }
@@ -102,36 +126,68 @@ function startTimer() {
 function pauseTimer() {
     clearInterval(timer);
     isRunning = false;
-    startBtn.disabled = false;
-    pauseBtn.disabled = true;
+    startBtn.classList.remove('hidden');
+    pauseBtn.classList.add('hidden');
 }
 
 function resetTimer() {
     pauseTimer();
-    currentSession = 'WORK';
-    timeLeft = config.work;
-    totalTime = timeLeft;
-    timerLabel.textContent = 'WORK TIME';
-    document.body.className = 'work-mode';
-    progressBar.style.stroke = 'var(--accent-red)';
-    updateDisplay();
+    switchMode(currentSession, true);
 }
 
 // Event Listeners
 startBtn.addEventListener('click', startTimer);
 pauseBtn.addEventListener('click', pauseTimer);
 resetBtn.addEventListener('click', resetTimer);
+skipBtn.addEventListener('click', nextSession);
 
-document.getElementById('apply-settings').addEventListener('click', () => {
-    config.work = parseInt(document.getElementById('work-min').value) * 60;
-    config.short = parseInt(document.getElementById('short-min').value) * 60;
-    config.long = parseInt(document.getElementById('long-min').value) * 60;
-    config.cyclesBeforeLong = parseInt(document.getElementById('cycle-count').value);
-    resetTimer();
-    alert('Settings applied!');
+modeBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+        switchMode(btn.dataset.mode, true);
+    });
 });
 
-// Initialize
-timeLeft = config.work;
-totalTime = timeLeft;
-updateDisplay();
+// Settings Logic
+settingsToggle.addEventListener('click', () => settingsOverlay.classList.remove('hidden'));
+settingsClose.addEventListener('click', () => settingsOverlay.classList.add('hidden'));
+
+applySettingsBtn.addEventListener('click', () => {
+    const w = parseInt(document.getElementById('work-min').value);
+    const s = parseInt(document.getElementById('short-min').value);
+    const l = parseInt(document.getElementById('long-min').value);
+    const c = parseInt(document.getElementById('cycle-count').value);
+    
+    config.work = w * 60;
+    config.short = s * 60;
+    config.long = l * 60;
+    config.cyclesBeforeLong = c;
+    config.autoStart = document.getElementById('auto-start-toggle').checked;
+    config.soundEnabled = document.getElementById('sound-toggle').checked;
+
+    // Save to LocalStorage
+    localStorage.setItem('workMin', w);
+    localStorage.setItem('shortMin', s);
+    localStorage.setItem('longMin', l);
+    localStorage.setItem('cycleCount', c);
+    localStorage.setItem('autoStart', config.autoStart);
+    localStorage.setItem('soundEnabled', config.soundEnabled);
+
+    resetTimer();
+    settingsOverlay.classList.add('hidden');
+});
+
+// Initialize UI with saved settings
+function init() {
+    document.getElementById('work-min').value = config.work / 60;
+    document.getElementById('short-min').value = config.short / 60;
+    document.getElementById('long-min').value = config.long / 60;
+    document.getElementById('cycle-count').value = config.cyclesBeforeLong;
+    document.getElementById('auto-start-toggle').checked = config.autoStart;
+    document.getElementById('sound-toggle').checked = config.soundEnabled;
+
+    timeLeft = config.work;
+    totalTime = timeLeft;
+    updateDisplay();
+}
+
+init();
